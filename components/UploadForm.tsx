@@ -359,7 +359,6 @@ export default function UploadForm({ leadId }: UploadFormProps) {
               ref={voiceInputRef}
               type="file"
               accept="audio/*"
-              capture="microphone"
               className="sr-only"
               onChange={(e) => handleFileChange(e, 'voice')}
               disabled={isUploading}
