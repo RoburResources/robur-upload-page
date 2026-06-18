@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+  --robur-teal: #0d9488;
+  --robur-teal-dark: #0f766e;
+  --robur-rust: #ea580c;
+  --robur-rust-dark: #c2410c;
+  --robur-dark: #1a1a1a;
+  --robur-grey: #6b7280;
+  --robur-light: #f9fafb;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--robur-light);
+  color: var(--robur-dark);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Mobile-first touch targets */
+button,
+[role="button"],
+input[type="file"] {
+  min-height: 48px;
+  touch-action: manipulation;
+}
+
+/* Upload progress animation */
+@keyframes progress-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+.uploading {
+  animation: progress-pulse 1.5s ease-in-out infinite;
+}
+
+/* File preview thumbnails */
+.thumbnail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+/* Focus styles for accessibility */
+:focus-visible {
+  outline: 2px solid var(--robur-teal);
+  outline-offset: 2px;
+}
