@@ -11,9 +11,38 @@ const ALLOWED_TYPES: Record<string, string[]> = {
   voice: ['audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/ogg', 'audio/webm', 'audio/m4a'],
 };
 
+const SAFE_EXTENSIONS: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/heic': 'heic',
+  'image/heif': 'heif',
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
+  'video/webm': 'webm',
+  'video/3gpp': '3gp',
+  'audio/mpeg': 'mp3',
+  'audio/mp4': 'm4a',
+  'audio/wav': 'wav',
+  'audio/ogg': 'ogg',
+  'audio/webm': 'webm',
+  'audio/m4a': 'm4a',
+};
+
 export async function POST(request: NextRequest) {
   try {
-    const formData = await request.formData();
+    const contentType = request.headers.get('content-type')?.toLowerCase() ?? '';
+    if (!contentType.startsWith('multipart/form-data')) {
+      return NextResponse.json({ error: 'Expected multipart form data' }, { status: 415 });
+    }
+
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return NextResponse.json({ error: 'Malformed multipart form data' }, { status: 400 });
+    }
+
     const file = formData.get('file') as File | null;
     const leadId = formData.get('leadId') as string | null;
     const fileType = formData.get('fileType') as string | null;
@@ -38,14 +67,17 @@ export async function POST(request: NextRequest) {
     }
 
     // Validate file size
-    if (file.size > MAX_FILE_SIZE) {
+    if (file.size === 0 || file.size > MAX_FILE_SIZE) {
       return NextResponse.json({ error: 'File too large (max 10MB)' }, { status: 400 });
     }
 
     // Generate a unique filename
-    const ext = file.name.split('.').pop() || 'bin';
+    const ext = SAFE_EXTENSIONS[file.type];
+    if (!ext) {
+      return NextResponse.json({ error: 'Unsupported file type' }, { status: 400 });
+    }
     const timestamp = Date.now();
-    const random = Math.random().toString(36).slice(2, 8);
+    const random = crypto.randomUUID();
     const filename = `${leadId}/${fileType}/${timestamp}-${random}.${ext}`;
 
     // Upload to Vercel Blob

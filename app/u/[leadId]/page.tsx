@@ -2,10 +2,10 @@ import { Metadata } from 'next';
 import UploadForm from '@/components/UploadForm';
 
 interface PageProps {
-  params: { leadId: string };
+  params: Promise<{ leadId: string }>;
 }
 
-export function generateMetadata({ params }: PageProps): Metadata {
+export function generateMetadata(): Metadata {
   return {
     title: 'Upload Photos — Robur Resources',
     description: 'Upload photos of your material or site for your Robur Resources quote',
@@ -13,8 +13,8 @@ export function generateMetadata({ params }: PageProps): Metadata {
   };
 }
 
-export default function UploadPage({ params }: PageProps) {
-  const { leadId } = params;
+export default async function UploadPage({ params }: PageProps) {
+  const { leadId } = await params;
 
   // Basic validation — lead IDs should be alphanumeric with hyphens/underscores
   const isValidLeadId = /^[a-zA-Z0-9_-]{4,64}$/.test(leadId);
