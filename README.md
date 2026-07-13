@@ -13,7 +13,7 @@ The caller can then upload photos, a short video, and/or a voice note of their m
 
 ## Tech Stack
 
-- **Framework**: Next.js 14 (App Router)
+- **Framework**: Next.js 15 (App Router)
 - **Storage**: Vercel Blob
 - **Styling**: Tailwind CSS
 - **Deployment**: Vercel
@@ -33,11 +33,14 @@ See `.env.example` for required environment variables.
 ## Development
 
 ```bash
-npm install
+npm ci
 cp .env.example .env.local
 # Fill in .env.local with real values
 npm run dev
 ```
+
+Run `npm run check` before release to verify types, the production build, and
+high-severity production dependency advisories.
 
 ## Deployment
 
