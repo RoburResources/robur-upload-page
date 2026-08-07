@@ -1,4 +1,4 @@
-name: Temporary Split Large v3 Turbo Whisper Model Relay
+name: Temporary Pinned CTranslate2 Turbo Relay
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 jobs:
   relay-public-model:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Publish run locator
         shell: bash
@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"pending",context:"temporary-split-large-v3-turbo-model-relay",description:"Verified split model relay running",target_url:$target_url}')"
+          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"pending",context:"temporary-ct2-turbo-relay",description:"Pinned public model relay running",target_url:$target_url}')"
           curl --fail-with-body --request POST \
             --header "Authorization: Bearer ${GH_TOKEN}" \
             --header "Accept: application/vnd.github+json" \
@@ -29,28 +29,58 @@ jobs:
             "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
             --data "$PAYLOAD"
 
-      - name: Download, verify, split, and hash official model
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Download pinned CTranslate2 INT8 model and build manifests
         shell: bash
         run: |
           set -euo pipefail
-          MODEL_URL="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin"
-          EXPECTED_SHA="394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"
-          curl --fail --location --retry 5 --retry-all-errors \
-            --output ggml-large-v3-turbo-q5_0.bin "$MODEL_URL"
-          printf '%s  %s\n' "$EXPECTED_SHA" "ggml-large-v3-turbo-q5_0.bin" | sha256sum --check --strict
+          python -m pip install --upgrade pip
+          python -m pip install huggingface_hub==1.26.1 hf_xet==1.6.0
+          python - <<'PY'
+          from huggingface_hub import snapshot_download
+
+          snapshot_download(
+              repo_id="Zoont/faster-whisper-large-v3-turbo-int8-ct2",
+              revision="846f74797293e5f605d509a6ab5395a1f2f2874e",
+              local_dir="ct2-turbo-int8",
+          )
+          PY
+          rm -rf ct2-turbo-int8/.cache
+          find ct2-turbo-int8 -type f ! -name SHA256SUMS -print0 \
+            | sort -z \
+            | xargs -0 sha256sum \
+            > ct2-turbo-int8/SHA256SUMS
           split -b 300000000 -d -a 1 \
-            ggml-large-v3-turbo-q5_0.bin \
-            ggml-large-v3-turbo-q5_0.bin.part-
-          sha256sum ggml-large-v3-turbo-q5_0.bin.part-* > SHA256SUMS.parts
-          test "$(find . -maxdepth 1 -name 'ggml-large-v3-turbo-q5_0.bin.part-*' | wc -l)" -eq 2
+            ct2-turbo-int8/model.bin \
+            model.bin.part-
+          sha256sum model.bin.part-* > SHA256SUMS.parts
+          test "$(find . -maxdepth 1 -name 'model.bin.part-*' | wc -l)" -eq 3
+          du -sh ct2-turbo-int8 model.bin.part-*
+
+      - name: Upload runtime files
+        uses: actions/upload-artifact@v4
+        with:
+          name: ct2-turbo-int8-runtime-files
+          path: |
+            ct2-turbo-int8/config.json
+            ct2-turbo-int8/preprocessor_config.json
+            ct2-turbo-int8/tokenizer.json
+            ct2-turbo-int8/vocabulary.json
+            ct2-turbo-int8/README.md
+            ct2-turbo-int8/SHA256SUMS
+            SHA256SUMS.parts
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
 
       - name: Upload model part 0
         uses: actions/upload-artifact@v4
         with:
-          name: whisper-large-v3-turbo-q5_0-part-0
-          path: |
-            ggml-large-v3-turbo-q5_0.bin.part-0
-            SHA256SUMS.parts
+          name: ct2-turbo-int8-model-part-0
+          path: model.bin.part-0
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
@@ -58,10 +88,17 @@ jobs:
       - name: Upload model part 1
         uses: actions/upload-artifact@v4
         with:
-          name: whisper-large-v3-turbo-q5_0-part-1
-          path: |
-            ggml-large-v3-turbo-q5_0.bin.part-1
-            SHA256SUMS.parts
+          name: ct2-turbo-int8-model-part-1
+          path: model.bin.part-1
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Upload model part 2
+        uses: actions/upload-artifact@v4
+        with:
+          name: ct2-turbo-int8-model-part-2
+          path: model.bin.part-2
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
@@ -74,7 +111,7 @@ jobs:
         run: |
           set -euo pipefail
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"success",context:"temporary-split-large-v3-turbo-model-relay",description:"Verified split model artifacts ready",target_url:$target_url}')"
+          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"success",context:"temporary-ct2-turbo-relay",description:"Pinned model artifacts ready",target_url:$target_url}')"
           curl --fail-with-body --request POST \
             --header "Authorization: Bearer ${GH_TOKEN}" \
             --header "Accept: application/vnd.github+json" \
