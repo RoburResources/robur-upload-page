@@ -1,4 +1,4 @@
-name: Temporary English Whisper Model Relay
+name: Temporary Large v3 Turbo Whisper Model Relay
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 jobs:
   relay-public-model:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Publish run locator
         shell: bash
@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"pending",context:"temporary-small-en-model-relay",description:"Verified public model relay running",target_url:$target_url}')"
+          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"pending",context:"temporary-large-v3-turbo-model-relay",description:"Verified public model relay running",target_url:$target_url}')"
           curl --fail-with-body --request POST \
             --header "Authorization: Bearer ${GH_TOKEN}" \
             --header "Accept: application/vnd.github+json" \
@@ -29,21 +29,21 @@ jobs:
             "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
             --data "$PAYLOAD"
 
-      - name: Download and verify official English Whisper model
+      - name: Download and verify official Large v3 Turbo model
         shell: bash
         run: |
           set -euo pipefail
-          MODEL_URL="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en-q5_1.bin"
-          EXPECTED_SHA="bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30"
+          MODEL_URL="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin"
+          EXPECTED_SHA="394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"
           curl --fail --location --retry 5 --retry-all-errors \
-            --output ggml-small.en-q5_1.bin "$MODEL_URL"
-          printf '%s  %s\n' "$EXPECTED_SHA" "ggml-small.en-q5_1.bin" | sha256sum --check --strict
+            --output ggml-large-v3-turbo-q5_0.bin "$MODEL_URL"
+          printf '%s  %s\n' "$EXPECTED_SHA" "ggml-large-v3-turbo-q5_0.bin" | sha256sum --check --strict
 
-      - name: Upload verified English model artifact
+      - name: Upload verified model artifact
         uses: actions/upload-artifact@v4
         with:
-          name: whisper-small-en-q5_1-model
-          path: ggml-small.en-q5_1.bin
+          name: whisper-large-v3-turbo-q5_0-model
+          path: ggml-large-v3-turbo-q5_0.bin
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
@@ -56,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"success",context:"temporary-small-en-model-relay",description:"Verified English model ready",target_url:$target_url}')"
+          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"success",context:"temporary-large-v3-turbo-model-relay",description:"Verified Large v3 Turbo model ready",target_url:$target_url}')"
           curl --fail-with-body --request POST \
             --header "Authorization: Bearer ${GH_TOKEN}" \
             --header "Accept: application/vnd.github+json" \
