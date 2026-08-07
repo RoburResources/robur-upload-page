@@ -1,4 +1,4 @@
-name: Temporary Large v3 Turbo Whisper Model Relay
+name: Temporary Split Large v3 Turbo Whisper Model Relay
 
 on:
   push:
@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"pending",context:"temporary-large-v3-turbo-model-relay",description:"Verified public model relay running",target_url:$target_url}')"
+          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"pending",context:"temporary-split-large-v3-turbo-model-relay",description:"Verified split model relay running",target_url:$target_url}')"
           curl --fail-with-body --request POST \
             --header "Authorization: Bearer ${GH_TOKEN}" \
             --header "Accept: application/vnd.github+json" \
@@ -29,7 +29,7 @@ jobs:
             "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
             --data "$PAYLOAD"
 
-      - name: Download and verify official Large v3 Turbo model
+      - name: Download, verify, split, and hash official model
         shell: bash
         run: |
           set -euo pipefail
@@ -38,12 +38,30 @@ jobs:
           curl --fail --location --retry 5 --retry-all-errors \
             --output ggml-large-v3-turbo-q5_0.bin "$MODEL_URL"
           printf '%s  %s\n' "$EXPECTED_SHA" "ggml-large-v3-turbo-q5_0.bin" | sha256sum --check --strict
+          split -b 300000000 -d -a 1 \
+            ggml-large-v3-turbo-q5_0.bin \
+            ggml-large-v3-turbo-q5_0.bin.part-
+          sha256sum ggml-large-v3-turbo-q5_0.bin.part-* > SHA256SUMS.parts
+          test "$(find . -maxdepth 1 -name 'ggml-large-v3-turbo-q5_0.bin.part-*' | wc -l)" -eq 2
 
-      - name: Upload verified model artifact
+      - name: Upload model part 0
         uses: actions/upload-artifact@v4
         with:
-          name: whisper-large-v3-turbo-q5_0-model
-          path: ggml-large-v3-turbo-q5_0.bin
+          name: whisper-large-v3-turbo-q5_0-part-0
+          path: |
+            ggml-large-v3-turbo-q5_0.bin.part-0
+            SHA256SUMS.parts
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Upload model part 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: whisper-large-v3-turbo-q5_0-part-1
+          path: |
+            ggml-large-v3-turbo-q5_0.bin.part-1
+            SHA256SUMS.parts
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
@@ -56,7 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"success",context:"temporary-large-v3-turbo-model-relay",description:"Verified Large v3 Turbo model ready",target_url:$target_url}')"
+          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"success",context:"temporary-split-large-v3-turbo-model-relay",description:"Verified split model artifacts ready",target_url:$target_url}')"
           curl --fail-with-body --request POST \
             --header "Authorization: Bearer ${GH_TOKEN}" \
             --header "Accept: application/vnd.github+json" \
