@@ -1,4 +1,4 @@
-name: Temporary Faster Whisper Relay
+name: Temporary English Whisper Model Relay
 
 on:
   push:
@@ -10,9 +10,9 @@ permissions:
   statuses: write
 
 jobs:
-  relay-public-runtime:
+  relay-public-model:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - name: Publish run locator
         shell: bash
@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"pending",context:"temporary-faster-whisper-relay",description:"Public runtime relay running",target_url:$target_url}')"
+          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"pending",context:"temporary-small-en-model-relay",description:"Verified public model relay running",target_url:$target_url}')"
           curl --fail-with-body --request POST \
             --header "Authorization: Bearer ${GH_TOKEN}" \
             --header "Accept: application/vnd.github+json" \
@@ -29,53 +29,21 @@ jobs:
             "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
             --data "$PAYLOAD"
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-
-      - name: Download locked Linux wheels
+      - name: Download and verify official English Whisper model
         shell: bash
         run: |
           set -euo pipefail
-          python -m pip install --upgrade pip
-          mkdir -p wheelhouse
-          python -m pip download --only-binary=:all: \
-            --dest wheelhouse faster-whisper==1.2.1
-          (cd wheelhouse && sha256sum * | sort > SHA256SUMS)
-          python -m pip install --no-index --find-links wheelhouse faster-whisper==1.2.1
+          MODEL_URL="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en-q5_1.bin"
+          EXPECTED_SHA="bfdff4894dcb76bbf647d56263ea2a96645423f1669176f4844a1bf8e478ad30"
+          curl --fail --location --retry 5 --retry-all-errors \
+            --output ggml-small.en-q5_1.bin "$MODEL_URL"
+          printf '%s  %s\n' "$EXPECTED_SHA" "ggml-small.en-q5_1.bin" | sha256sum --check --strict
 
-      - name: Download official English model and build manifest
-        shell: bash
-        run: |
-          set -euo pipefail
-          python - <<'PY'
-          from huggingface_hub import snapshot_download
-
-          snapshot_download(
-              repo_id="Systran/faster-whisper-small.en",
-              local_dir="faster-whisper-small.en",
-          )
-          PY
-          find faster-whisper-small.en -type f ! -name SHA256SUMS -print0 \
-            | sort -z \
-            | xargs -0 sha256sum \
-            > faster-whisper-small.en/SHA256SUMS
-          du -sh wheelhouse faster-whisper-small.en
-
-      - name: Upload locked Python wheelhouse
+      - name: Upload verified English model artifact
         uses: actions/upload-artifact@v4
         with:
-          name: faster-whisper-1.2.1-py313-linux-x64-wheels
-          path: wheelhouse
-          retention-days: 1
-          compression-level: 0
-          if-no-files-found: error
-
-      - name: Upload official small.en model
-        uses: actions/upload-artifact@v4
-        with:
-          name: faster-whisper-small-en-model
-          path: faster-whisper-small.en
+          name: whisper-small-en-q5_1-model
+          path: ggml-small.en-q5_1.bin
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
@@ -88,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"success",context:"temporary-faster-whisper-relay",description:"Locked runtime artifacts ready",target_url:$target_url}')"
+          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"success",context:"temporary-small-en-model-relay",description:"Verified English model ready",target_url:$target_url}')"
           curl --fail-with-body --request POST \
             --header "Authorization: Bearer ${GH_TOKEN}" \
             --header "Accept: application/vnd.github+json" \
