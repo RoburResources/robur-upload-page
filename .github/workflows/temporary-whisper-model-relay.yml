@@ -1,0 +1,65 @@
+name: Temporary Whisper Model Relay
+
+on:
+  push:
+    branches:
+      - automation/public-model-link-relay-20260807
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  relay-public-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Publish run locator
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"pending",context:"temporary-whisper-model-relay",description:"Verified public model relay running",target_url:$target_url}')"
+          curl --fail-with-body --request POST \
+            --header "Authorization: Bearer ${GH_TOKEN}" \
+            --header "Accept: application/vnd.github+json" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+            --data "$PAYLOAD"
+
+      - name: Download and verify public Whisper model
+        shell: bash
+        run: |
+          set -euo pipefail
+          MODEL_URL="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin"
+          EXPECTED_SHA="ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"
+          curl --fail --location --retry 5 --retry-all-errors \
+            --output ggml-small-q5_1.bin "$MODEL_URL"
+          printf '%s  %s\n' "$EXPECTED_SHA" "ggml-small-q5_1.bin" | sha256sum --check --strict
+
+      - name: Upload verified model artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: whisper-small-q5_1-model
+          path: ggml-small-q5_1.bin
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Mark relay complete
+        if: ${{ success() }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          PAYLOAD="$(jq -n --arg target_url "$RUN_URL" '{state:"success",context:"temporary-whisper-model-relay",description:"Verified public model artifact ready",target_url:$target_url}')"
+          curl --fail-with-body --request POST \
+            --header "Authorization: Bearer ${GH_TOKEN}" \
+            --header "Accept: application/vnd.github+json" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+            --data "$PAYLOAD"
